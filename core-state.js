@@ -1,7 +1,7 @@
 /* Core state, full 7-section master options, preset scenarios, inline SVG camera proofs, and Android Print PDF preview */
 (function () {
   const MODE = window.DEPLOY_MODE || 1;
-  const STORAGE_KEY = MODE === 1 ? "gadai_v2_deploy1_state_v2" : "gadai_v2_deploy2_state_v2";
+  const STORAGE_KEY = MODE === 1 ? "gadai_v2_deploy1_state_v3" : "gadai_v2_deploy2_state_v3";
 
   const OPTIONS = {
     agama: ["Islam", "Kristen", "Katolik", "Hindu", "Buddha", "Konghucu"],
@@ -225,8 +225,10 @@
       morning: {
         coverInStatus: isD2 ? "BELUM" : "DITERIMA",
         coverInAmount: 25000000,
+        coverInNote: "Modal kas pagi diambil dari KFO oleh GO-1",
         photosUploaded: false,
         airUjiDays: 7,
+        readinessNote: "Timbangan digital 0,00 gr terkalibrasi, air uji baru, brankas terkunci normal",
         gbmApprovedPhotos: false,
         photoSubmittedByGo: "GO-1",
         kiosList: [
@@ -238,6 +240,8 @@
       },
       cash: {
         balance: isD2 ? 0 : 25000000,
+        coverOutAmount: 0,
+        coverOutNote: "",
         coverOutDone: false,
         goConfirmedCoverOut: false,
         tellerKfoConfirmed: false,
@@ -251,8 +255,11 @@
         lateShipmentBa: false,
         goPenggantiKirim: false,
         gbmApproveKurir: false,
+        kendaraan: "Mobil Operasional Bank B 1428 KFO",
+        transitNote: "",
         titipanStatus: "NONE",
         stockOpnameScanned: [],
+        stockOpnameNote: "Seluruh kantong segel utuh dan sesuai dengan Buku Gudang KFO.",
         stockOpnameApprovedGos: false,
         auditLoan: null,
         alternateOps: { active: false, name: "Rani (Ops KFO)", approvedByAtasan: false, baCekFisikDone: false },

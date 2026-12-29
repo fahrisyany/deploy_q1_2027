@@ -54,10 +54,14 @@
   }
 
   const UI = {
-    soForm: { consent: "SETUJU", nama: "", alamat: "", pekerjaan: "", hp: "", nik: "", minat: "YA", alasanTolak: "Belum butuh dana saat ini", gpsMock: false, photoTaken: false },
+    soForm: { consent: "SETUJU", nama: "", alamat: "", pekerjaan: "", hp: "", nik: "", minat: "YA", alasanTolak: "Belum butuh dana saat ini", catatan: "", gpsMock: false, photoTaken: false },
+    soFollowUpId: null,
+    soFollowUp: { hasil: "BERMINAT", alasanTolak: "Belum butuh dana saat ini", tglRencana: "2027-02-18", catatan: "", gpsMock: false },
     soSearch: "",
     adminFormOpen: false,
     adminDraft: emptyAdminDraft(),
+    adminCashHandoverId: null,
+    adminCashHandover: { ktpSbrOk: false, uangDihitungOk: false, photoTaken: false },
     goActiveAppId: null,
     goChecks: {},
     goHicep: {
@@ -68,8 +72,11 @@
       photos: false,
       edd: { jenisEdd: "Pembukaan Baru", periodeTahun: "2027", highRiskCustomer: true, highRiskBusiness: false, verifLokasiOk: false, infoLainnyaOk: false, catatan: "" },
     },
-    goAkad: { riplay: "YA", livePhotoTaken: false },
+    goAkad: { riplay: "YA", livePhotoTaken: false, riplayCancelReason: "Nasabah merasa biaya Mu'nah atau plafon kurang sesuai", riplayReturnChecked: false, riplayVoidPhoto: false, voidPanelOpen: false, voidReason: "Kertas blanko SBR terlipat atau salah cetak", voidPhoto: false, voidNewSbr: "" },
+    goPascaCairChecks: {},
     gbmChecks: {},
+    gbmNotes: {},
+    gdhNotes: {},
     sim: { jenis: "PERHIASAN", beratKotor: 10, pengurang: 0.5, karat: 22, ftv: 90 },
   };
 
@@ -354,8 +361,35 @@
           </details>
           <div class="actions-row">
             ${p.consent === "MENOLAK" ? `<button type="button" class="btn btn-primary btn-sm" data-action="so-upgrade" data-id="${p.id}">Tawarkan Ulang (Upgrade Consent)</button>` : ""}
-            <button type="button" class="btn btn-sm" data-action="so-followup" data-id="${p.id}">Catat Follow-Up + Geotag</button>
+            <button type="button" class="btn btn-sm" data-action="so-open-followup" data-id="${p.id}">${UI.soFollowUpId === p.id ? "Tutup Form Follow-Up" : "Catat Follow-Up + Geotag"}</button>
           </div>
+          ${UI.soFollowUpId === p.id ? `
+            <form class="card-alt form-grid" style="margin-top: 10px;" data-form="so-followup" data-id="${p.id}">
+              <h4 class="card-title" style="font-size: 0.86rem;">Form Follow-Up Lintas SO + Geotag</h4>
+              <div class="field"><label for="fu-hasil-${p.id}">Hasil Follow-Up *</label>
+                <select id="fu-hasil-${p.id}" data-so-fu="hasil">
+                  <option value="BERMINAT" ${UI.soFollowUp.hasil === "BERMINAT" ? "selected" : ""}>Berminat / Jadwalkan Datang ke Kios</option>
+                  <option value="PIKIR" ${UI.soFollowUp.hasil === "PIKIR" ? "selected" : ""}>Masih Pikir-Pikir</option>
+                  <option value="MENOLAK" ${UI.soFollowUp.hasil === "MENOLAK" ? "selected" : ""}>Menolak / Belum Berminat</option>
+                </select>
+              </div>
+              ${UI.soFollowUp.hasil === "BERMINAT" ? `<div class="field"><label for="fu-tgl-${p.id}">Rencana Kedatangan ke Kios</label><input id="fu-tgl-${p.id}" type="date" value="${escapeHtml(UI.soFollowUp.tglRencana)}" data-so-fu="tglRencana"></div>` : ""}
+              ${UI.soFollowUp.hasil === "MENOLAK" ? `<div class="field"><label for="fu-alasan-${p.id}">Alasan Menolak *</label>
+                <select id="fu-alasan-${p.id}" data-so-fu="alasanTolak">
+                  <option value="Belum butuh dana saat ini" ${UI.soFollowUp.alasanTolak === "Belum butuh dana saat ini" ? "selected" : ""}>Belum butuh dana saat ini</option>
+                  <option value="Tawaran dirasa terlalu rendah" ${UI.soFollowUp.alasanTolak === "Tawaran dirasa terlalu rendah" ? "selected" : ""}>Tawaran dirasa terlalu rendah</option>
+                  <option value="Sudah menggadai di lembaga lain" ${UI.soFollowUp.alasanTolak === "Sudah menggadai di lembaga lain" ? "selected" : ""}>Sudah menggadai di lembaga lain</option>
+                  <option value="Keberatan biaya Mu'nah atau administrasi" ${UI.soFollowUp.alasanTolak === "Keberatan biaya Mu'nah atau administrasi" ? "selected" : ""}>Keberatan biaya Mu'nah atau administrasi</option>
+                </select>
+              </div>` : ""}
+              <div class="field"><label for="fu-cat-${p.id}">Catatan Tindak Lanjut *</label><textarea id="fu-cat-${p.id}" required placeholder="Contoh: Nasabah setuju datang ke Kios Pasar Anyar besok pagi membawa kalung 22K." data-so-fu="catatan">${escapeHtml(UI.soFollowUp.catatan)}</textarea></div>
+              <label class="check-row" for="fu-gps-${p.id}"><input id="fu-gps-${p.id}" type="checkbox" ${UI.soFollowUp.gpsMock ? "checked" : ""} data-so-fu="gpsMock"><span>Simulasi GPS Mati / Lokasi Palsu (untuk uji blokir simpan Follow-Up)</span></label>
+              <div class="actions-row">
+                <button type="submit" class="btn btn-primary btn-sm">Simpan Follow-Up + Geotag GPS</button>
+                <button type="button" class="btn btn-sm" data-action="so-close-followup">Batal</button>
+              </div>
+            </form>
+          ` : ""}
         </article>
       `).join("")}
     ` : tab === "canvassing" ? `
@@ -388,14 +422,22 @@
             <div class="field"><label for="so-nik">10. NIK KTP (16 Digit - Auto-Link bila sama) *</label><input id="so-nik" type="text" maxlength="16" required placeholder="16 digit NIK KTP" value="${escapeHtml(UI.soForm.nik)}" data-so-field="nik"></div>
             <div class="field"><label>11. Foto dengan Calon Nasabah (Kamera Langsung + Geotag) *</label><button type="button" class="btn btn-sm ${UI.soForm.photoTaken ? "btn-success" : ""}" data-action="so-take-photo">${UI.soForm.photoTaken ? "Foto Kamera + Geotag Tercatat (-6.5973, 106.8062)" : "Ambil Foto dengan Calon Nasabah (Kamera Langsung)"}</button></div>
             <div class="field"><label for="so-minat">12. Apakah Nasabah Berminat Gadai Emas? *</label><select id="so-minat" data-so-field="minat"><option value="YA" ${UI.soForm.minat === "YA" ? "selected" : ""}>Ya (Masuk Tab Prospek SO di Admin Kios)</option><option value="TIDAK" ${UI.soForm.minat === "TIDAK" ? "selected" : ""}>Tidak (Simpan Riwayat untuk Follow-Up)</option></select></div>
+            ${UI.soForm.minat === "TIDAK" ? `<div class="field"><label for="so-alasan-tidak">Alasan Menolak / Belum Berminat *</label><select id="so-alasan-tidak" data-so-field="alasanTolak">
+              <option value="Belum butuh dana saat ini" ${UI.soForm.alasanTolak === "Belum butuh dana saat ini" ? "selected" : ""}>Belum butuh dana saat ini</option>
+              <option value="Tawaran dirasa terlalu rendah" ${UI.soForm.alasanTolak === "Tawaran dirasa terlalu rendah" ? "selected" : ""}>Tawaran dirasa terlalu rendah</option>
+              <option value="Sudah menggadai di lembaga lain" ${UI.soForm.alasanTolak === "Sudah menggadai di lembaga lain" ? "selected" : ""}>Sudah menggadai di lembaga lain</option>
+              <option value="Menunggu diskusi dengan pasangan / keluarga" ${UI.soForm.alasanTolak === "Menunggu diskusi dengan pasangan / keluarga" ? "selected" : ""}>Menunggu diskusi dengan pasangan / keluarga</option>
+            </select></div>` : ""}
+            <div class="field"><label for="so-catatan">Catatan Kunjungan (Opsional)</label><textarea id="so-catatan" placeholder="Contoh: Perkiraan emas yang dimiliki, waktu terbaik untuk dihubungi ulang..." data-so-field="catatan">${escapeHtml(UI.soForm.catatan)}</textarea></div>
           ` : `
             <div class="alert alert-amber">Sesuai <strong>Memo CIS</strong>, kolom Alamat, Pekerjaan, No. Telepon, NIK KTP, dan Foto disembunyikan dan tidak dikumpulkan saat calon nasabah menolak Consent.</div>
-            <div class="field"><label for="so-alasan">Alasan Menolak (Terstruktur)</label><select id="so-alasan" data-so-field="alasanTolak">
-              <option value="Belum butuh dana saat ini">Belum butuh dana saat ini</option>
-              <option value="Tawaran dirasa terlalu rendah">Tawaran dirasa terlalu rendah</option>
-              <option value="Sudah menggadai di lembaga lain">Sudah menggadai di lembaga lain</option>
-              <option value="Menolak memberi data pribadi">Menolak memberi data pribadi</option>
+            <div class="field"><label for="so-alasan">Alasan Menolak (Terstruktur) *</label><select id="so-alasan" data-so-field="alasanTolak">
+              <option value="Belum butuh dana saat ini" ${UI.soForm.alasanTolak === "Belum butuh dana saat ini" ? "selected" : ""}>Belum butuh dana saat ini</option>
+              <option value="Tawaran dirasa terlalu rendah" ${UI.soForm.alasanTolak === "Tawaran dirasa terlalu rendah" ? "selected" : ""}>Tawaran dirasa terlalu rendah</option>
+              <option value="Sudah menggadai di lembaga lain" ${UI.soForm.alasanTolak === "Sudah menggadai di lembaga lain" ? "selected" : ""}>Sudah menggadai di lembaga lain</option>
+              <option value="Menolak memberi data pribadi" ${UI.soForm.alasanTolak === "Menolak memberi data pribadi" ? "selected" : ""}>Menolak memberi data pribadi</option>
             </select></div>
+            <div class="field"><label for="so-catatan-tolak">Catatan Kunjungan (Opsional)</label><textarea id="so-catatan-tolak" placeholder="Catatan singkat kunjungan lapangan tanpa data pribadi sensitif..." data-so-field="catatan">${escapeHtml(UI.soForm.catatan)}</textarea></div>
           `}
           <label class="check-row" for="so-gps-mock"><input id="so-gps-mock" type="checkbox" ${UI.soForm.gpsMock ? "checked" : ""} data-action="so-toggle-mockgps"><span>Simulasi GPS Mati / Lokasi Palsu (untuk uji blokir simpan)</span></label>
           <button type="submit" class="btn btn-primary btn-block">Simpan Canvassing + Rekam Geotag</button>
@@ -493,8 +535,33 @@
       <div class="actions-row">
         <button type="button" class="btn btn-sm" data-action="print-doc" data-doc="FPQ" data-id="${a.id}">Cetak PDF A4</button>
         ${a.status === "PERBAIKAN_ADMIN" ? `<button type="button" class="btn btn-primary btn-sm" data-action="admin-fix-return" data-id="${a.id}">Perbaiki &amp; Cetak Ulang</button>` : ""}
-        ${a.status === "SIAP_SERAH_TUNAI" ? `<button type="button" class="btn btn-primary btn-sm" data-action="admin-cash-handover" data-id="${a.id}">Foto Kamera Tablet &amp; Serahkan Tunai</button>` : ""}
+        ${a.status === "SIAP_SERAH_TUNAI" ? `<button type="button" class="btn btn-primary btn-sm" data-action="admin-open-cash-handover" data-id="${a.id}">${UI.adminCashHandoverId === a.id ? "Tutup Form Serah Tunai" : "Buka Form Serah Tunai (Kamera Tablet)"}</button>` : ""}
       </div>
+      ${a.status === "SIAP_SERAH_TUNAI" && UI.adminCashHandoverId === a.id ? `
+        <div class="card-alt form-grid" style="margin-top: 10px;">
+          <h4 class="card-title" style="font-size: 0.88rem;">Form Serah Terima Uang Tunai ke Nasabah (${escapeHtml(a.sbrNo)})</h4>
+          <div class="kv-list tabular">
+            <div class="kv-row"><span class="kv-key">Nama Nasabah &amp; NIK</span><span class="kv-val">${escapeHtml(a.nama)} (${escapeHtml(a.nik)})</span></div>
+            <div class="kv-row"><span class="kv-key">Nominal Tunai Diserahkan</span><span class="kv-val" style="color: var(--accent-text);"><strong>${rupiah(a.plafon)}</strong></span></div>
+          </div>
+          <label class="check-row" for="ch-ktp-${a.id}">
+            <input id="ch-ktp-${a.id}" type="checkbox" ${UI.adminCashHandover.ktpSbrOk ? "checked" : ""} data-ch="ktpSbrOk">
+            <span>Nasabah hadir membawa e-KTP asli dan lembar SBR asli (<strong>${escapeHtml(a.sbrNo)}</strong>) berstempel DIBAYAR dari GO.</span>
+          </label>
+          <label class="check-row" for="ch-uang-${a.id}">
+            <input id="ch-uang-${a.id}" type="checkbox" ${UI.adminCashHandover.uangDihitungOk ? "checked" : ""} data-ch="uangDihitungOk">
+            <span>Uang tunai sebesar <strong>${rupiah(a.plafon)}</strong> telah dihitung bersama nasabah dan diserahkan penuh.</span>
+          </label>
+          <div class="actions-row">
+            <button type="button" class="btn btn-sm ${UI.adminCashHandover.photoTaken ? "btn-success" : ""}" data-action="admin-cash-photo">${UI.adminCashHandover.photoTaken ? "Foto Kamera Langsung (Nasabah + Uang + SBR) OK" : "Ambil Foto Kamera Langsung Tablet (Nasabah + Uang + SBR)"}</button>
+          </div>
+          ${UI.adminCashHandover.photoTaken ? `<div class="photo-grid"><div class="photo-card">${svgProof("Bukti Serah Tunai Nasabah", `${a.nama} | ${a.sbrNo} | ${rupiah(a.plafon)}`, "#14532D")}<div class="photo-cap">Kamera Langsung Tablet Admin</div></div></div>` : ""}
+          <div class="actions-row">
+            <button type="button" class="btn btn-primary btn-sm" ${!UI.adminCashHandover.ktpSbrOk || !UI.adminCashHandover.uangDihitungOk || !UI.adminCashHandover.photoTaken ? "disabled" : ""} data-action="admin-cash-handover" data-id="${a.id}">Konfirmasi Serah Tunai &amp; Simpan Bukti Foto</button>
+            <button type="button" class="btn btn-sm" data-action="admin-close-cash-handover">Batal</button>
+          </div>
+        </div>
+      ` : ""}
     </article>`).join("");
   }
 
@@ -583,8 +650,10 @@
               <span>Alamat tinggal sama dengan alamat KTP</span>
             </label>
             ${!s1.domisiliSamaKtp ? `<div class="form-grid form-grid-2">
-              <div class="field"><label for="s1-domal">Alamat Domisili *</label><input id="s1-domal" type="text" ${ro} value="${escapeHtml(s1.alamatDomisili)}" data-sec="dataDiri" data-field="alamatDomisili"></div>
-              <div class="field"><label for="s1-domkota">Kota / Kecamatan Domisili *</label><input id="s1-domkota" type="text" ${ro} value="${escapeHtml(s1.kotaDomisili)}" data-sec="dataDiri" data-field="kotaDomisili"></div>
+              <div class="field" style="grid-column: 1 / -1;"><label for="s1-domal">Alamat Tempat Tinggal (Domisili) *</label><input id="s1-domal" type="text" ${ro} placeholder="Alamat lengkap tempat tinggal saat ini" value="${escapeHtml(s1.alamatDomisili)}" data-sec="dataDiri" data-field="alamatDomisili"></div>
+              <div class="field"><label for="s1-domprov">Provinsi Domisili *</label><select id="s1-domprov" ${ro} data-sec="dataDiri" data-field="provinsiDomisili">${optHtml(OPTIONS.provinsi, s1.provinsiDomisili)}</select></div>
+              <div class="field"><label for="s1-domkota">Kota / Kabupaten Domisili *</label><input id="s1-domkota" type="text" ${ro} value="${escapeHtml(s1.kotaDomisili)}" data-sec="dataDiri" data-field="kotaDomisili"></div>
+              <div class="field"><label for="s1-dompos">Kode Pos Domisili *</label><input id="s1-dompos" type="text" ${ro} value="${escapeHtml(s1.kodePosDomisili)}" data-sec="dataDiri" data-field="kodePosDomisili"></div>
             </div>` : ""}
             ${!d.isExisting ? `<div class="actions-row" style="justify-content:flex-end;"><button type="button" class="btn btn-primary btn-sm" data-action="admin-save-sec" data-sec-key="s1">Simpan Data Diri</button></div>` : ""}
           </div>
@@ -701,6 +770,9 @@
         <details class="acc-item" ${openAttr(false)}>
           <summary><span>6. Input Surat Bukti Rekening / Rahn (No. Blanko SBR)</span><span class="badge ${d.sbrCode ? "badge-green" : "badge-amber"}">${d.sbrCode ? "GE - " + escapeHtml(d.sbrCode) : "Wajib Diisi Baru"}</span></summary>
           <div class="acc-body">
+            <div class="card-alt"><div class="kv-list tabular">
+              <div class="kv-row"><span class="kv-key">Stok Blanko SBR Kios Pasar Anyar</span><span class="kv-val"><strong>48 lembar tersedia</strong> (Seri GE-271050 s.d. GE-271097)</span></div>
+            </div></div>
             <div class="form-grid form-grid-2">
               <div class="field">
                 <label for="s6-sbr">Input No. Surat Bukti Rahn (SBR) Pre-Printed *</label>
@@ -914,8 +986,29 @@
         <div class="alert alert-green">Disetujui oleh <strong>${escapeHtml(a.approvedBy)}</strong> | Plafon <strong>${rupiah(a.plafon)}</strong> | SBR <strong>${escapeHtml(a.sbrNo)}</strong>.</div>
         <div class="actions-row" style="margin: 10px 0;">
           <button type="button" class="btn btn-sm" data-action="print-doc" data-doc="SBR" data-id="${a.id}">Cetak Paket RIPLAY, Akad &amp; SBR (PDF Android)</button>
-          <button type="button" class="btn btn-amber btn-sm" data-action="go-void-sbr" data-id="${a.id}">Blanko SBR Rusak (Ganti Nomor)</button>
+          <button type="button" class="btn btn-amber btn-sm" data-action="go-toggle-void-panel" data-id="${a.id}">${UI.goAkad.voidPanelOpen ? "Tutup Form Ganti Blanko" : "Blanko SBR Rusak (Ganti Nomor)"}</button>
         </div>
+        ${UI.goAkad.voidPanelOpen ? `
+          <div class="card-alt form-grid" style="margin-bottom: 10px;">
+            <h4 class="card-title" style="font-size: 0.86rem;">Form Pembatalan Blanko SBR Rusak (${escapeHtml(a.sbrNo)})</h4>
+            <div class="field"><label for="void-reason">Alasan Kerusakan Blanko SBR *</label>
+              <select id="void-reason" data-goa="voidReason">
+                <option value="Kertas blanko SBR terlipat atau salah cetak" ${UI.goAkad.voidReason === "Kertas blanko SBR terlipat atau salah cetak" ? "selected" : ""}>Kertas blanko SBR terlipat atau salah cetak</option>
+                <option value="Tinta printer buram atau terpotong" ${UI.goAkad.voidReason === "Tinta printer buram atau terpotong" ? "selected" : ""}>Tinta printer buram atau terpotong</option>
+                <option value="Kertas robek saat proses pencetakan" ${UI.goAkad.voidReason === "Kertas robek saat proses pencetakan" ? "selected" : ""}>Kertas robek saat proses pencetakan</option>
+              </select>
+            </div>
+            <div class="form-grid form-grid-2">
+              <div class="field"><label for="void-new-sbr">Nomor Blanko SBR Pengganti *</label><input id="void-new-sbr" type="text" placeholder="Contoh: GE-271088" value="${escapeHtml(UI.goAkad.voidNewSbr)}" data-goa="voidNewSbr"></div>
+              <div class="field" style="justify-content: flex-end;"><button type="button" class="btn btn-sm" data-action="go-gen-void-sbr">Ambil Seri Pengganti Otomatis</button></div>
+            </div>
+            <div class="actions-row">
+              <button type="button" class="btn btn-sm ${UI.goAkad.voidPhoto ? "btn-success" : ""}" data-action="go-take-void-photo">${UI.goAkad.voidPhoto ? "Foto Blanko Dicoret Silang (Kamera Langsung) OK" : "Ambil Foto Blanko Dicoret Silang (Kamera Langsung)"}</button>
+            </div>
+            ${UI.goAkad.voidPhoto ? `<div class="photo-grid"><div class="photo-card">${svgProof("Blanko SBR Batal Permanen", `${a.sbrNo} Dicoret Silang`, "#991B1B")}<div class="photo-cap">Kamera Langsung GO</div></div></div>` : ""}
+            <button type="button" class="btn btn-amber btn-sm" ${!UI.goAkad.voidPhoto || !UI.goAkad.voidNewSbr.trim() ? "disabled" : ""} data-action="go-void-sbr" data-id="${a.id}">Konfirmasi Batal Permanen &amp; Pakai Nomor Baru</button>
+          </div>
+        ` : ""}
         <div class="field"><label for="go-riplay">1. Konfirmasi Pemahaman RIPLAY Personal</label>
           <select id="go-riplay" data-goa="riplay">
             <option value="YA" ${UI.goAkad.riplay === "YA" ? "selected" : ""}>Ya, Nasabah Paham &amp; Setuju</option>
@@ -923,8 +1016,25 @@
           </select>
         </div>
         ${UI.goAkad.riplay === "TIDAK" ? `
-          <div class="alert alert-red" style="margin-top:8px;">Memilih <strong>Tidak</strong> membatalkan pengajuan secara permanen, mengunci nomor blanko SBR ${escapeHtml(a.sbrNo)}, dan mengembalikan emas tukar Kitir.</div>
-          <button type="button" class="btn btn-danger btn-block" style="margin-top:8px;" data-action="go-cancel-riplay" data-id="${a.id}">Unggah Foto Coretan BATAL &amp; Tutup Pengajuan</button>
+          <div class="card-alt form-grid" style="margin-top: 8px;">
+            <div class="alert alert-red">Memilih <strong>Tidak</strong> membatalkan pengajuan secara permanen, mengunci nomor blanko SBR ${escapeHtml(a.sbrNo)}, dan mengembalikan emas tukar Kitir.</div>
+            <div class="field"><label for="rip-reason">Alasan Pembatalan Nasabah *</label>
+              <select id="rip-reason" data-goa="riplayCancelReason">
+                <option value="Nasabah merasa biaya Mu'nah atau plafon kurang sesuai" ${UI.goAkad.riplayCancelReason === "Nasabah merasa biaya Mu'nah atau plafon kurang sesuai" ? "selected" : ""}>Nasabah merasa biaya Mu'nah atau plafon kurang sesuai</option>
+                <option value="Nasabah berubah pikiran dan tidak jadi menggadai" ${UI.goAkad.riplayCancelReason === "Nasabah berubah pikiran dan tidak jadi menggadai" ? "selected" : ""}>Nasabah berubah pikiran dan tidak jadi menggadai</option>
+                <option value="Nasabah menunda transaksi untuk diskusi keluarga" ${UI.goAkad.riplayCancelReason === "Nasabah menunda transaksi untuk diskusi keluarga" ? "selected" : ""}>Nasabah menunda transaksi untuk diskusi keluarga</option>
+              </select>
+            </div>
+            <label class="check-row" for="rip-ret-chk">
+              <input id="rip-ret-chk" type="checkbox" ${UI.goAkad.riplayReturnChecked ? "checked" : ""} data-goa="riplayReturnChecked">
+              <span>Fisik emas telah dikembalikan utuh ke Nasabah (tukar potongan Kitir FPQ) dan blanko SBR <strong>${escapeHtml(a.sbrNo)}</strong> telah dicoret BATAL permanen.</span>
+            </label>
+            <div class="actions-row">
+              <button type="button" class="btn btn-sm ${UI.goAkad.riplayVoidPhoto ? "btn-success" : ""}" data-action="go-take-riplay-void-photo">${UI.goAkad.riplayVoidPhoto ? "Foto Coretan BATAL SBR (Kamera Langsung) OK" : "Ambil Foto Coretan BATAL Blanko SBR"}</button>
+            </div>
+            ${UI.goAkad.riplayVoidPhoto ? `<div class="photo-grid"><div class="photo-card">${svgProof("Bukti Coretan BATAL SBR", `${a.sbrNo} | Batal RIPLAY`, "#991B1B")}<div class="photo-cap">Kamera Langsung GO</div></div></div>` : ""}
+            <button type="button" class="btn btn-danger btn-block" ${!UI.goAkad.riplayReturnChecked || !UI.goAkad.riplayVoidPhoto ? "disabled" : ""} data-action="go-cancel-riplay" data-id="${a.id}">Simpan Pembatalan Permanen &amp; Tutup Pengajuan</button>
+          </div>
         ` : `
           <div class="alert alert-blue" style="margin-top:8px;"><strong>Pengaman Tanpa GOO/GOS Pencairan:</strong> Foto dokumen bertanda tangan (RIPLAY, Akad, SBR) <strong>wajib diambil dari Kamera Langsung Tablet GO</strong> (pilihan galeri diblokir).</div>
           <div class="actions-row"><button type="button" class="btn btn-sm ${UI.goAkad.livePhotoTaken ? "btn-success" : ""}" data-action="go-take-akad-photo">${UI.goAkad.livePhotoTaken ? "Foto TTD Kamera Langsung Terunggah" : "Ambil Foto TTD (Kamera Langsung Tablet)"}</button></div>
@@ -950,15 +1060,21 @@
     }
 
     if (a.status === "BERHASIL_CAIR_GO") {
+      const p1 = !!UI.goPascaCairChecks[`${a.id}_1`];
+      const p2 = !!UI.goPascaCairChecks[`${a.id}_2`];
+      const p3 = !!UI.goPascaCairChecks[`${a.id}_3`];
+      const p4 = !!UI.goPascaCairChecks[`${a.id}_4`];
+      const allPasca = p1 && p2 && p3 && p4;
       return `<div class="card">
         <div class="card-head"><h3 class="card-title">Urutan Wajib Pasca Cair (GO Dulu, Baru Admin)</h3><button type="button" class="btn btn-sm" data-action="go-close-app">Kembali</button></div>
         <div class="alert alert-green">T24 telah mencairkan 100% pokok <strong>${rupiah(a.plafon)}</strong> + debet biaya admin ${rupiah(st.params.adminFee)} terpisah.</div>
-        <ul class="check-list" style="margin-top:8px;">
-          <li>Cap stempel <strong>DIBAYAR</strong> pada SBR asli (${escapeHtml(a.sbrNo)}).</li>
-          <li>Tukar potongan <strong>Kitir</strong> nasabah dengan SBR asli.</li>
-          <li>Masukkan emas &amp; FPQ ke kantong bersegel sementara lalu simpan ke <strong>Brankas Kecil Kios</strong>.</li>
-        </ul>
-        <button type="button" class="btn btn-primary btn-block" style="margin-top: 10px;" data-action="go-finish-sbr" data-id="${a.id}">Selesai Serah SBR, Tukar Kitir &amp; Simpan Emas</button>
+        <div class="form-grid" style="margin-top: 10px;">
+          <label class="check-row" for="pc1-${a.id}"><input id="pc1-${a.id}" type="checkbox" ${p1 ? "checked" : ""} data-action="go-pasca-chk" data-id="${a.id}" data-num="1"><span>1. Lembar SBR asli (<strong>${escapeHtml(a.sbrNo)}</strong>) sudah dicap stempel <strong>DIBAYAR</strong> dan diserahkan ke Nasabah.</span></label>
+          <label class="check-row" for="pc2-${a.id}"><input id="pc2-${a.id}" type="checkbox" ${p2 ? "checked" : ""} data-action="go-pasca-chk" data-id="${a.id}" data-num="2"><span>2. Potongan <strong>Kitir Sementara FPQ</strong> ditarik kembali dari nasabah dan ditukar lembar SBR sah.</span></label>
+          <label class="check-row" for="pc3-${a.id}"><input id="pc3-${a.id}" type="checkbox" ${p3 ? "checked" : ""} data-action="go-pasca-chk" data-id="${a.id}" data-num="3"><span>3. Slip Custody dicetak dan disatukan bersama FPQ pada kantong fisik emas.</span></label>
+          <label class="check-row" for="pc4-${a.id}"><input id="pc4-${a.id}" type="checkbox" ${p4 ? "checked" : ""} data-action="go-pasca-chk" data-id="${a.id}" data-num="4"><span>4. Fisik emas sudah dimasukkan ke <strong>Brankas Kecil Kios</strong> (siap kirim sore ke KFO).</span></label>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" style="margin-top: 10px;" ${!allPasca ? "disabled" : ""} data-action="go-finish-sbr" data-id="${a.id}">Selesai Serah SBR, Tukar Kitir &amp; Simpan Emas</button>
       </div>`;
     }
 
@@ -1019,6 +1135,10 @@
               }).join("")}
             </div>
             <div class="actions-row"><button type="button" class="btn btn-sm" data-action="gbm-check-all7" data-id="${a.id}">Centang Cek Ulang Semua 7 Seksi</button></div>
+            <div class="field" style="margin-top:8px;">
+              <label for="gbm-note-${a.id}">Catatan Keputusan GBM / Alternate GBM (Opsional)</label>
+              <textarea id="gbm-note-${a.id}" placeholder="Contoh: Taksiran emas, 7 seksi nasabah, dan alasan FTV sudah sesuai ketentuan." data-gbm-note="${a.id}">${escapeHtml(UI.gbmNotes[a.id] || "")}</textarea>
+            </div>
           ` : ""}
           <div class="actions-row">
             <button type="button" class="btn btn-primary btn-sm" ${selfBlocked || crossDay || !all7Gbm ? "disabled" : ""} data-action="gbm-approve" data-id="${a.id}">Setujui &amp; Bentuk Rekening T24</button>
@@ -1077,6 +1197,10 @@
               <div class="acc-body">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<div><strong>Seksi ${n}</strong>${render7SectionDetail(a, n)}</div>`).join("")}</div>
             </details>
             ${crossDay ? `<div class="alert alert-red" style="margin-top:8px;"><strong>KUNCI LINTAS TANGGAL STLE:</strong> Kembalikan ke GO untuk hitung ulang.</div>` : ""}
+            <div class="field" style="margin-top:8px;">
+              <label for="gdh-note-${a.id}">Catatan Keputusan GDH (Opsional)</label>
+              <textarea id="gdh-note-${a.id}" placeholder="Contoh: Plafon akumulasi dan hasil EDD telah ditelaah dan disetujui." data-gdh-note="${a.id}">${escapeHtml(UI.gdhNotes[a.id] || "")}</textarea>
+            </div>
             <div class="actions-row">
               <button type="button" class="btn btn-primary btn-sm" ${crossDay ? "disabled" : ""} data-action="gdh-approve" data-id="${a.id}">Setujui Final GDH</button>
               <button type="button" class="btn btn-amber btn-sm" data-action="gbm-return-go" data-id="${a.id}">Kembalikan ke GO</button>

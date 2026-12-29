@@ -68,7 +68,8 @@
         ${inv.map((x) => `<tr><td>${escapeHtml(x.sbrNo)}</td><td>${escapeHtml(x.nama)}</td><td>${escapeHtml(x.rakAlamat)}</td><td>${escapeHtml(x.postAuditStatus)}</td></tr>`).join("")}
         </tbody></table></div>`;
     } else if (docType === "BA_OPNAME") {
-      body = `<p class="muted">Berita Acara Stock Opname Ruang Brankas KFO (Pemindaian Kamera Tablet GOO &amp; Pengesahan Dual Custody GOS). Terpindai: <strong>${state.vault.stockOpnameScanned.length}</strong> kantong.</p>`;
+      body = `<p class="muted">Berita Acara Stock Opname Ruang Brankas KFO (Pemindaian Kamera Tablet GOO &amp; Pengesahan Dual Custody GOS). Terpindai: <strong>${state.vault.stockOpnameScanned.length}</strong> kantong.</p>
+        <p class="muted">Catatan Berita Acara: <strong>${escapeHtml(state.vault.stockOpnameNote || "-")}</strong></p>`;
     } else {
       body = `<p class="muted">Dokumen siap cetak A4 (${escapeHtml(docType)}) melalui <strong>Android Print Framework</strong> menuju Printer Wi-Fi atau Printer USB yang dibagikan lewat Windows Printer Sharing / IPP PC Admin.</p>`;
     }
@@ -248,7 +249,17 @@
     const act = el.dataset.action;
 
     if (act === "toggle-theme") { localStorage.setItem("gadai_v2_theme", document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"); render(); return; }
-    if (act === "reset-demo") { state = Core.resetState(); D1.UI.adminFormOpen = false; D1.UI.goActiveAppId = null; modalHtml = null; showToast("Seluruh data simulasi direset ke kondisi awal."); return; }
+    if (act === "reset-demo") {
+      state = Core.resetState();
+      D1.UI.adminFormOpen = false; D1.UI.goActiveAppId = null; D1.UI.soFollowUpId = null; D1.UI.adminCashHandoverId = null;
+      D1.UI.goChecks = {}; D1.UI.goPascaCairChecks = {}; D1.UI.gbmChecks = {}; D1.UI.gbmNotes = {}; D1.UI.gdhNotes = {};
+      if (D2 && D2.UI2) {
+        D2.UI2.adminCoverInChecked = false; D2.UI2.adminCashPanel = ""; D2.UI2.transitBagChecks = {};
+        D2.UI2.reappFpqChecks = {}; D2.UI2.gooSegelChecks = {}; D2.UI2.gooPostAuditChecks = {}; D2.UI2.gosDualChecks = {};
+        D2.UI2.gooManualOpenId = null; D2.UI2.pinSaksiInput = ""; D2.UI2.auditSuratOk = false;
+      }
+      modalHtml = null; showToast("Seluruh data simulasi direset ke kondisi awal."); return;
+    }
     if (act === "switch-role") { state.activeRole = el.dataset.role; D1.UI.goActiveAppId = null; persistAndRender(); return; }
     if (act === "subtab") { state.activeSubTab[el.dataset.role] = el.dataset.tab; D1.UI.goActiveAppId = null; persistAndRender(); return; }
     if (act === "switch-officer") { state.activeOfficer[el.dataset.role] = el.dataset.val; persistAndRender(`Aktif sebagai ${el.dataset.val}`); return; }
@@ -282,16 +293,12 @@
       }
       return;
     }
-    if (act === "so-followup") {
-      const p = state.prospects.find((x) => x.id === el.dataset.id);
-      if (p) {
-        const soName = state.activeOfficer.so === "SO-1" ? "SO-1 (Andi - 226MM001)" : "SO-2 (Budi - 226MM002)";
-        p.lastSo = soName; p.lastSoCode = state.activeOfficer.so === "SO-1" ? "226MM001" : "226MM002"; p.geotag = "-6.5976, 106.8068";
-        p.visits.push({ ke: p.visits.length + 1, tgl: state.params.stleDate, so: soName, hasil: "Follow-Up Lapangan (Geotag GPS Asli)", geotag: p.geotag });
-        persistAndRender("Catatan Follow-Up & Geotag tersimpan pada riwayat lintas SO.");
-      }
-      return;
+    if (act === "so-open-followup") {
+      D1.UI.soFollowUpId = D1.UI.soFollowUpId === el.dataset.id ? null : el.dataset.id;
+      D1.UI.soFollowUp = { hasil: "BERMINAT", alasanTolak: "Belum butuh dana saat ini", tglRencana: "2027-02-18", catatan: "", gpsMock: false };
+      render(); return;
     }
+    if (act === "so-close-followup") { D1.UI.soFollowUpId = null; render(); return; }
 
     /* Admin Kios Actions */
     if (act === "admin-filter") { state.adminFilter = el.dataset.val; persistAndRender(); return; }
@@ -352,15 +359,26 @@
       if (a) { a.status = "MENUNGGU_GO"; a.returnReason = ""; a.auditTrail.push(`${nowTime()} - Admin Kios memperbaiki data 7 seksi, mencetak ulang, dan mengirim kembali ke GO`); persistAndRender("Perbaikan selesai dan berkas dikirim ulang ke Tablet GO."); }
       return;
     }
+    if (act === "admin-open-cash-handover") {
+      D1.UI.adminCashHandoverId = D1.UI.adminCashHandoverId === el.dataset.id ? null : el.dataset.id;
+      D1.UI.adminCashHandover = { ktpSbrOk: false, uangDihitungOk: false, photoTaken: false };
+      render(); return;
+    }
+    if (act === "admin-close-cash-handover") { D1.UI.adminCashHandoverId = null; render(); return; }
+    if (act === "admin-cash-photo") { D1.UI.adminCashHandover.photoTaken = true; showToast("Foto bukti serah tunai (Nasabah + Uang + SBR) terekam dari Kamera Langsung Tablet Admin."); return; }
     if (act === "admin-cash-handover") {
       const a = state.applications.find((x) => x.id === el.dataset.id);
       if (a) {
+        if (!D1.UI.adminCashHandover.ktpSbrOk || !D1.UI.adminCashHandover.uangDihitungOk || !D1.UI.adminCashHandover.photoTaken) {
+          showToast("Lengkapi 2 centang verifikasi dan ambil foto kamera langsung terlebih dahulu."); return;
+        }
         if (state.deployMode === 2 && state.cash.balance < a.plafon) { showToast("Saldo Kas Kios kurang! Ajukan Tambah Kas Tengah Hari (persetujuan GBM) di tab Kas Kios."); return; }
         a.status = "SIAP_KIRIM_SORE"; a.posisiEmas = "Brankas Kecil Kios (Siap Kirim Sore)";
-        a.auditTrail.push(`${nowTime()} - Admin Kios mengambil foto Kamera Tablet (Nasabah + Uang + SBR) & menyerahkan tunai ${rupiah(a.plafon)}`);
+        a.auditTrail.push(`${nowTime()} - Admin Kios verifikasi KTP+SBR, hitung uang bersama, mengambil foto Kamera Tablet (Nasabah + Uang + SBR) & menyerahkan tunai ${rupiah(a.plafon)}`);
         if (state.deployMode === 2) { state.cash.balance -= a.plafon; state.cash.ledger.push({ time: nowTime(), desc: `Serah Tunai ${a.sbrNo} (${a.nama})`, sign: "-", amount: a.plafon, after: state.cash.balance }); }
         const linkedP = state.prospects.find((p) => p.linkedAppId === a.id);
         if (linkedP) linkedP.status = "Berhasil Cair";
+        D1.UI.adminCashHandoverId = null;
         persistAndRender("Foto Kamera Tablet tercatat & uang tunai diserahkan! Status prospek SO terbarui menjadi Berhasil Cair.");
       }
       return;
@@ -380,7 +398,7 @@
           edd: { jenisEdd: "Pembukaan Baru", periodeTahun: "2027", highRiskCustomer: true, highRiskBusiness: false, verifLokasiOk: false, infoLainnyaOk: false, catatan: "" },
         };
       }
-      D1.UI.goAkad = { riplay: "YA", livePhotoTaken: false };
+      D1.UI.goAkad = { riplay: "YA", livePhotoTaken: false, riplayCancelReason: "Nasabah merasa biaya Mu'nah atau plafon kurang sesuai", riplayReturnChecked: false, riplayVoidPhoto: false, voidPanelOpen: false, voidReason: "Kertas blanko SBR terlipat atau salah cetak", voidPhoto: false, voidNewSbr: "" };
       render(); return;
     }
     if (act === "go-close-app") { D1.UI.goActiveAppId = null; render(); return; }
@@ -438,8 +456,39 @@
       }
       return;
     }
-    if (act === "go-void-sbr") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { const oldSbr = a.sbrNo; a.sbrNo = Core.makeSbr(state); a.auditTrail.push(`${nowTime()} - Blanko SBR ${oldSbr} rusak dicatat batal permanen, diganti ke ${a.sbrNo}`); persistAndRender(`Blanko ${oldSbr} dibatalkan permanen dan diganti ke ${a.sbrNo}.`); } return; }
-    if (act === "go-cancel-riplay") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { a.status = "BATAL_RIPLAY"; a.posisiEmas = "Dikembalikan ke Nasabah (Batal RIPLAY)"; a.auditTrail.push(`${nowTime()} - Nasabah menolak RIPLAY; blanko SBR ${a.sbrNo} dicoret BATAL permanen`); D1.UI.goActiveAppId = null; persistAndRender(`Pengajuan dibatalkan final dan SBR ${a.sbrNo} dikunci permanen.`); } return; }
+    if (act === "go-toggle-void-panel") {
+      D1.UI.goAkad.voidPanelOpen = !D1.UI.goAkad.voidPanelOpen;
+      if (D1.UI.goAkad.voidPanelOpen && !D1.UI.goAkad.voidNewSbr) D1.UI.goAkad.voidNewSbr = Core.makeSbr(state);
+      render(); return;
+    }
+    if (act === "go-gen-void-sbr") { D1.UI.goAkad.voidNewSbr = Core.makeSbr(state); render(); return; }
+    if (act === "go-take-void-photo") { D1.UI.goAkad.voidPhoto = true; showToast("Foto blanko SBR rusak dicoret silang tercatat dari Kamera Langsung Tablet GO."); return; }
+    if (act === "go-void-sbr") {
+      const a = state.applications.find((x) => x.id === el.dataset.id);
+      if (a) {
+        if (!D1.UI.goAkad.voidPhoto || !D1.UI.goAkad.voidNewSbr.trim()) { showToast("Wajib isi nomor blanko pengganti dan ambil foto blanko dicoret silang."); return; }
+        const oldSbr = a.sbrNo;
+        const nextSbr = D1.UI.goAkad.voidNewSbr.trim().startsWith("GE-") ? D1.UI.goAkad.voidNewSbr.trim() : "GE-" + D1.UI.goAkad.voidNewSbr.trim();
+        a.sbrNo = nextSbr;
+        a.auditTrail.push(`${nowTime()} - Blanko SBR ${oldSbr} rusak (${D1.UI.goAkad.voidReason}) dibatalkan permanen + foto kamera, diganti ke ${a.sbrNo}`);
+        D1.UI.goAkad.voidPanelOpen = false; D1.UI.goAkad.voidPhoto = false; D1.UI.goAkad.voidNewSbr = "";
+        persistAndRender(`Blanko ${oldSbr} dibatalkan permanen dan diganti ke ${a.sbrNo}.`);
+      }
+      return;
+    }
+    if (act === "go-take-riplay-void-photo") { D1.UI.goAkad.riplayVoidPhoto = true; showToast("Foto coretan BATAL blanko SBR terekam dari Kamera Langsung Tablet GO."); return; }
+    if (act === "go-cancel-riplay") {
+      const a = state.applications.find((x) => x.id === el.dataset.id);
+      if (a) {
+        if (!D1.UI.goAkad.riplayReturnChecked || !D1.UI.goAkad.riplayVoidPhoto) { showToast("Wajib centang pengembalian emas dan ambil foto coretan BATAL blanko SBR."); return; }
+        a.status = "BATAL_RIPLAY"; a.posisiEmas = "Dikembalikan ke Nasabah (Batal RIPLAY)";
+        a.auditTrail.push(`${nowTime()} - Nasabah menolak RIPLAY (${D1.UI.goAkad.riplayCancelReason}); emas dikembalikan tukar Kitir & blanko SBR ${a.sbrNo} dicoret BATAL permanen`);
+        D1.UI.goActiveAppId = null;
+        persistAndRender(`Pengajuan dibatalkan final dan SBR ${a.sbrNo} dikunci permanen.`);
+      }
+      return;
+    }
+    if (act === "go-pasca-chk") { D1.UI.goPascaCairChecks[`${el.dataset.id}_${el.dataset.num}`] = el.checked; render(); return; }
     if (act === "go-take-akad-photo") { D1.UI.goAkad.livePhotoTaken = true; showToast("Foto dokumen bertanda tangan diambil langsung dari kamera Tablet GO."); return; }
     if (act === "go-trigger-sftp") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { a.status = "MENUNGGU_SFTP_T24"; a.sftpStatus = "DIKIRIM_AUTO_RETRY"; a.posisiEmas = "Menunggu Konfirmasi Pencairan T24"; a.auditTrail.push(`${nowTime()} - Foto TTD Kamera Langsung lengkap -> Auto-Disbursement mengirim file unik ke SFTP T24 (tanpa GOO/GOS)`); persistAndRender("Instruksi pencairan otomatis terkirim ke folder SFTP T24!"); } return; }
     if (act === "go-sim-t24-timeout") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { a.status = "ALERT_TIM_T24"; a.auditTrail.push(`${nowTime()} - File sudah di folder T24 namun lewat batas waktu -> Alert otomatis dikirim ke Tim T24`); persistAndRender("Peringatan otomatis terkirim ke Tim T24."); } return; }
@@ -465,41 +514,109 @@
     /* GBM & GDH Actions */
     if (act === "gbm-chk7") { D1.UI.gbmChecks[`${el.dataset.id}_${el.dataset.num}`] = el.checked; render(); return; }
     if (act === "gbm-check-all7") { for (let n = 1; n <= 7; n++) D1.UI.gbmChecks[`${el.dataset.id}_${n}`] = true; render(); return; }
-    if (act === "gbm-approve") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { const actor = state.activeOfficer.gbm || "GBM-UTAMA"; a.status = "SIAP_AKAD"; a.approvedBy = actor === "GBM-UTAMA" ? "GBM Utama (Ratna)" : `Alternate GBM (${actor})`; a.posisiEmas = "Disetujui GBM - Siap Akad di Kios"; a.auditTrail.push(`${nowTime()} - Disetujui ${a.approvedBy} (Cek ulang 7 seksi lengkap) -> CIF & Rekening T24 terbentuk`); persistAndRender(`Disetujui oleh ${a.approvedBy}! Berkas kembali ke Tablet GO untuk Akad.`); } return; }
-    if (act === "gbm-return-go") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { a.status = "MENUNGGU_GO"; a.createdDayOffset = state.simDayOffset; a.auditTrail.push(`${nowTime()} - Dikembalikan ke GO untuk hitung ulang memakai STLE hari berjalan`); persistAndRender("Berkas dikembalikan ke Tablet GO untuk penaksiran ulang."); } return; }
-    if (act === "gdh-approve") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { a.status = "SIAP_AKAD"; a.approvedBy = "GDH (Alih GBC Kosong)"; a.posisiEmas = "Disetujui GDH - Siap Akad di Kios"; a.auditTrail.push(`${nowTime()} - Disetujui Final oleh GDH -> CIF & Rekening T24 terbentuk`); persistAndRender("Disetujui final oleh GDH! Berkas kembali ke Tablet GO untuk Akad."); } return; }
+    if (act === "gbm-approve") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { const actor = state.activeOfficer.gbm || "GBM-UTAMA"; const note = (D1.UI.gbmNotes[a.id] || "").trim(); a.status = "SIAP_AKAD"; a.approvedBy = actor === "GBM-UTAMA" ? "GBM Utama (Ratna)" : `Alternate GBM (${actor})`; a.posisiEmas = "Disetujui GBM - Siap Akad di Kios"; a.auditTrail.push(`${nowTime()} - Disetujui ${a.approvedBy} (Cek ulang 7 seksi lengkap${note ? `; Catatan: ${note}` : ""}) -> CIF & Rekening T24 terbentuk`); persistAndRender(`Disetujui oleh ${a.approvedBy}! Berkas kembali ke Tablet GO untuk Akad.`); } return; }
+    if (act === "gbm-return-go") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { const note = (D1.UI.gbmNotes[a.id] || D1.UI.gdhNotes[a.id] || "").trim(); a.status = "MENUNGGU_GO"; a.createdDayOffset = state.simDayOffset; a.auditTrail.push(`${nowTime()} - Dikembalikan ke GO untuk hitung ulang memakai STLE hari berjalan${note ? ` (Catatan: ${note})` : ""}`); persistAndRender("Berkas dikembalikan ke Tablet GO untuk penaksiran ulang."); } return; }
+    if (act === "gdh-approve") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { const note = (D1.UI.gdhNotes[a.id] || "").trim(); a.status = "SIAP_AKAD"; a.approvedBy = "GDH (Alih GBC Kosong)"; a.posisiEmas = "Disetujui GDH - Siap Akad di Kios"; a.auditTrail.push(`${nowTime()} - Disetujui Final oleh GDH${note ? ` (Catatan: ${note})` : ""} -> CIF & Rekening T24 terbentuk`); persistAndRender("Disetujui final oleh GDH! Berkas kembali ke Tablet GO untuk Akad."); } return; }
     if (act === "gdh-filter") { state.gdhFilter = el.dataset.val; persistAndRender(); return; }
 
     /* Deploy 2 Specific Actions */
-    if (act === "d2-go-coverin") { state.morning.coverInStatus = "IN_TRANSIT"; persistAndRender("Cover In pagi berstatus Dalam Perjalanan menuju Tablet Admin Kios."); return; }
-    if (act === "d2-go-test-airuji") { showToast("Ditolak: Umur Air Uji >= 14 hari! Ganti air uji baru sebelum mengunggah foto kesiapan."); return; }
-    if (act === "d2-go-upload-3foto") { state.morning.photosUploaded = true; state.morning.kiosList[0].photosOk = true; state.morning.kiosList[0].status = "Menunggu Review GBM"; persistAndRender("3 foto kesiapan terunggah dan otomatis tercentang! Siap ditinjau GBM / Alt GBM."); return; }
-    if (act === "d2-admin-accept-coverin") { state.morning.coverInStatus = "DITERIMA"; state.cash.balance += state.morning.coverInAmount; state.cash.ledger.push({ time: nowTime(), desc: "Cover In Modal Pagi dari GO", sign: "+", amount: state.morning.coverInAmount, after: state.cash.balance }); persistAndRender("Cover In pagi diterima! Saldo Kas Kios bertambah dan tombol Pengajuan Baru terbuka."); return; }
-    if (act === "d2-admin-req-tambahkas") { state.cash.tambahKasPending = { amount: 10000000, reason: "Lonjakan pencairan tunai kios", status: "MENUNGGU_GBM" }; persistAndRender("Pengajuan Tambah Kas Rp 10.000.000 dikirim ke tab Kesiapan GBM."); return; }
-    if (act === "d2-admin-setor-gadai") { state.cash.balance += 500000; state.cash.ledger.push({ time: nowTime(), desc: "Setor Tunai Gadai (GE-270215) + Bukti A4", sign: "+", amount: 500000, after: state.cash.balance }); Core.saveState(state); openPrintModal("BUKTI_SETOR_A4", "ALL"); return; }
-    if (act === "d2-admin-coverout") { const rem = state.cash.balance; state.cash.balance = 0; state.cash.coverOutDone = true; state.cash.ledger.push({ time: nowTime(), desc: "Cover Out Akhir Hari ke GO (Kotak Kas Rp 0)", sign: "-", amount: rem, after: 0 }); persistAndRender("Cover Out selesai hingga Rp 0! Layar Tutup Hari Terpadu GO kini aktif."); return; }
-    if (act === "d2-go-confirm-coverout") { state.cash.goConfirmedCoverOut = true; persistAndRender("Penerimaan sisa kas Rp 0 dikonfirmasi GO."); return; }
-    if (act === "d2-toggle-vault") { state.vault[el.dataset.key] = el.checked; persistAndRender(); return; }
+    if (act === "d2-go-coverin") {
+      if (Number(state.morning.coverInAmount) < 1000000) { showToast("Nominal Cover In minimal Rp 1.000.000."); return; }
+      state.morning.coverInStatus = "IN_TRANSIT";
+      persistAndRender(`Cover In pagi ${rupiah(state.morning.coverInAmount)} berstatus Dalam Perjalanan menuju Tablet Admin Kios.`); return;
+    }
+    if (act === "d2-go-test-airuji") { state.morning.airUjiDays = 15; persistAndRender("Simulasi Umur Air Uji diubah menjadi 15 hari (>= 14 hari). Coba unggah foto untuk melihat blokir otomatis."); return; }
+    if (act === "d2-go-upload-3foto") {
+      if (Number(state.morning.airUjiDays) >= 14) { showToast("DIBLOKIR: Umur Air Uji Kimia >= 14 hari! Ganti air uji baru (isi < 14 hari) sebelum mengunggah foto kesiapan."); return; }
+      state.morning.photosUploaded = true; state.morning.kiosList[0].photosOk = true; state.morning.kiosList[0].status = "Menunggu Review GBM";
+      persistAndRender("3 foto kesiapan terunggah dan otomatis tercentang! Siap ditinjau GBM / Alt GBM."); return;
+    }
+    if (act === "d2-admin-accept-coverin") {
+      if (!D2.UI2.adminCoverInChecked) { showToast("Wajib centang konfirmasi hitung fisik uang ke Kotak Kas terlebih dahulu."); return; }
+      state.morning.coverInStatus = "DITERIMA"; state.cash.balance += Number(state.morning.coverInAmount);
+      state.cash.ledger.push({ time: nowTime(), desc: `Cover In Modal Pagi dari GO (${state.morning.coverInNote || "KFO"})`, sign: "+", amount: Number(state.morning.coverInAmount), after: state.cash.balance });
+      D2.UI2.adminCoverInChecked = false;
+      persistAndRender("Cover In pagi diterima! Saldo Kas Kios bertambah dan tombol Pengajuan Baru terbuka."); return;
+    }
+    if (act === "d2-admin-panel") {
+      const targetPanel = el.dataset.panel || "";
+      D2.UI2.adminCashPanel = D2.UI2.adminCashPanel === targetPanel ? "" : targetPanel;
+      if (D2.UI2.adminCashPanel === "coverout") D2.UI2.coverOutCounted = String(state.cash.balance);
+      render(); return;
+    }
+    if (act === "d2-go-confirm-coverout") { state.cash.goConfirmedCoverOut = true; persistAndRender(`Penerimaan sisa kas ${rupiah(state.cash.coverOutAmount)} dikonfirmasi GO (Kas Kios = Rp 0).`); return; }
+    if (act === "d2-bag-chk") { D2.UI2.transitBagChecks[el.dataset.id] = el.checked; render(); return; }
+    if (act === "d2-toggle-vault") { state.vault[el.dataset.key] = el.checked; if (el.dataset.key === "cctvOk" && !el.checked) state.vault.pinSaksiVerified = false; persistAndRender(); return; }
     if (act === "d2-sim-gbm-kurir") { state.vault.gbmApproveKurir = true; persistAndRender("GBM menyetujui pengiriman oleh GO Pengganti."); return; }
-    if (act === "d2-go-start-transit") { state.applications.forEach((a) => { if (a.status === "SIAP_KIRIM_SORE") { a.status = "IN_TRANSIT_KFO"; a.posisiEmas = "Dalam Perjalanan Sore ke KFO"; a.auditTrail.push(`${nowTime()} - GO memulai pengiriman sore terpadu (Kas Rp 0 + Emas) menuju KFO`); } }); persistAndRender("Pengiriman sore menuju KFO dimulai! Lanjut ke tab Terima Sore di Tablet GBM."); return; }
+    if (act === "d2-go-start-transit") {
+      if (!(state.vault.kendaraan || "").trim()) { showToast("Wajib mengisi Kendaraan Operasional Resmi Bank."); return; }
+      state.applications.forEach((a) => {
+        if (a.status === "SIAP_KIRIM_SORE") {
+          a.status = "IN_TRANSIT_KFO"; a.posisiEmas = "Dalam Perjalanan Sore ke KFO";
+          a.auditTrail.push(`${nowTime()} - GO memulai pengiriman sore terpadu (${state.vault.kendaraan}, Kas Rp 0 + Emas) menuju KFO`);
+        }
+      });
+      persistAndRender("Pengiriman sore menuju KFO dimulai! Lanjut ke tab Terima Sore di Tablet GBM."); return;
+    }
     if (act === "d2-gbm-approve-kios") { const idx = Number(el.dataset.idx); state.morning.kiosList[idx].approved = true; state.morning.kiosList[idx].status = "Siap (Disetujui)"; if (idx === 0) state.morning.gbmApprovedPhotos = true; persistAndRender(`3 foto kesiapan ${state.morning.kiosList[idx].kios} disetujui.`); return; }
     if (act === "d2-gbm-approve-tambahkas") { if (state.cash.tambahKasPending) { state.cash.tambahKasPending.status = "DISETUJUI_GBM"; state.cash.balance += state.cash.tambahKasPending.amount; state.cash.ledger.push({ time: nowTime(), desc: "Tambah Kas Tengah Hari (Disetujui GBM)", sign: "+", amount: state.cash.tambahKasPending.amount, after: state.cash.balance }); persistAndRender("Tambah kas tengah hari disetujui dan langsung menambah Saldo Kas Kios."); } return; }
-    if (act === "d2-verify-pin-saksi") { state.vault.pinSaksiVerified = true; persistAndRender("PIN Saksi Unit Operasional terverifikasi."); return; }
+    if (act === "d2-verify-pin-saksi") {
+      const pin = String(D2.UI2.pinSaksiInput || "").replace(/\D/g, "");
+      if (pin.length !== 6) { showToast("Masukkan tepat 6 digit angka PIN Saksi Unit Operasional."); return; }
+      state.vault.pinSaksiVerified = true; persistAndRender("PIN Saksi Unit Operasional (6 digit) terverifikasi."); return;
+    }
     if (act === "d2-toggle-teller-kfo") { state.cash.tellerKfoConfirmed = el.checked; persistAndRender(); return; }
-    if (act === "d2-gbm-receive-sore") { state.applications.forEach((a) => { if (a.status === "IN_TRANSIT_KFO") { a.status = "MENUNGGU_REAPPRAISAL"; a.posisiEmas = "Diterima KFO - Antrean Re-appraisal GBM"; a.auditTrail.push(`${nowTime()} - GBM menerima kiriman sore di KFO (Cek CCTV/PIN & Setor Kas Teller KFO OK)`); } }); state.activeSubTab.gbm = "reappraisal"; persistAndRender("Kiriman sore diterima! Lanjut Re-appraisal objektif."); return; }
+    if (act === "d2-gbm-receive-sore") { state.applications.forEach((a) => { if (a.status === "IN_TRANSIT_KFO") { a.status = "MENUNGGU_REAPPRAISAL"; a.posisiEmas = "Diterima KFO - Antrean Re-appraisal GBM"; a.auditTrail.push(`${nowTime()} - GBM menerima kiriman sore di KFO (Cek CCTV/PIN & Setor Kas ${rupiah(state.cash.coverOutAmount)} ke Teller KFO OK)`); } }); state.activeSubTab.gbm = "reappraisal"; persistAndRender("Kiriman sore diterima! Lanjut Re-appraisal objektif."); return; }
     if (act === "d2-titipan-cycle") { const order = ["NONE", "TERSIMPAN_SEMENTARA (Dual Custody GOO+GOS)", "DIAMBIL_PAGI (< 12.00)"]; state.vault.titipanStatus = order[(order.indexOf(state.vault.titipanStatus) + 1) % order.length]; persistAndRender(`Status Titipan Sementara: ${state.vault.titipanStatus}`); return; }
-    if (act === "d2-gbm-submit-reapp") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { const diff = Math.abs(Number(D2.UI2.reappKarat) - Number(a.karat)); a.reappraisal = { by: state.activeOfficer.gbm, berat: Number(D2.UI2.reappBerat), karat: Number(D2.UI2.reappKarat), selisihKarat: diff, status: diff > 2 ? "SELISIH > 2 KARAT (EVALUASI GO)" : "COCOK" }; a.auditTrail.push(`${nowTime()} - Re-appraisal objektif oleh ${state.activeOfficer.gbm}: selisih ${diff} karat (STLE tanggal cair)`); persistAndRender("Hasil Re-appraisal disimpan! Pembanding GO terbuka, lanjut cetak Label QR A4."); } return; }
+    if (act === "d2-gbm-submit-reapp") {
+      const a = state.applications.find((x) => x.id === el.dataset.id);
+      if (a) {
+        const bk = Math.max(0, Number(D2.UI2.reappBeratKotor) || 0);
+        const pg = Math.max(0, Number(D2.UI2.reappPengurang) || 0);
+        const bb = Number(Math.max(0, bk - pg).toFixed(2));
+        const karat = Number(D2.UI2.reappKarat) || 22;
+        const diff = Math.abs(karat - Number(a.karat));
+        const cond = D2.UI2.reappCond || "ASLI";
+        const statusLabel = cond === "INDIKASI_PALSU" ? "INDIKASI PALSU - ESKALASI" : diff > 2 ? "SELISIH > 2 KARAT (EVALUASI GO)" : "COCOK";
+        a.reappraisal = { by: state.activeOfficer.gbm, kondisi: cond, beratKotor: bk, pengurang: pg, berat: bb, karat, selisihKarat: diff, catatan: D2.UI2.reappNote, status: statusLabel };
+        a.auditTrail.push(`${nowTime()} - Re-appraisal objektif oleh ${state.activeOfficer.gbm}: ${cond}, ${bb} gr bersih (${karat}K), selisih ${diff} karat (STLE tanggal cair)`);
+        persistAndRender("Hasil Re-appraisal disimpan! Pembanding GO terbuka, lanjut cek FPQ & cetak Label QR A4.");
+      }
+      return;
+    }
+    if (act === "d2-reapp-fpq") { D2.UI2.reappFpqChecks[el.dataset.id] = el.checked; render(); return; }
     if (act === "d2-gbm-seal-photo") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { a.sealPhotoDone = true; persistAndRender("Foto kantong tersegel permanen + Label QR A4 berlakban terunggah."); } return; }
-    if (act === "d2-gbm-send-goo") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { a.status = "SIAP_SIMPAN_GOO"; a.posisiEmas = "Siap Simpan & Post-Audit GOO"; a.auditTrail.push(`${nowTime()} - GBM menyerahkan paket berlabel QR A4 ke antrean Tablet GOO`); persistAndRender("Paket masuk antrean Tablet GOO untuk simpan brankas & Post-Audit TTD."); } return; }
-    if (act === "d2-goo-scan-qr" || act === "d2-goo-manual-qr") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { a.qrScannedGoo = true; persistAndRender(act === "d2-goo-scan-qr" ? `QR ${a.sbrNo} berhasil dipindai Kamera Tablet GOO!` : `Input manual cadangan SBR ${a.sbrNo} tercatat pada log audit.`); } return; }
+    if (act === "d2-gbm-send-goo") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { a.status = "SIAP_SIMPAN_GOO"; a.posisiEmas = "Siap Simpan & Post-Audit GOO"; a.auditTrail.push(`${nowTime()} - GBM memasukkan FPQ+Slip Custody, menyegel permanen, dan menyerahkan paket berlabel QR A4 ke antrean Tablet GOO`); persistAndRender("Paket masuk antrean Tablet GOO untuk simpan brankas & Post-Audit TTD."); } return; }
+    if (act === "d2-goo-scan-qr") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { a.qrScannedGoo = true; persistAndRender(`QR ${a.sbrNo} berhasil dipindai Kamera Tablet GOO!`); } return; }
+    if (act === "d2-goo-toggle-manual") { D2.UI2.gooManualOpenId = D2.UI2.gooManualOpenId === el.dataset.id ? null : el.dataset.id; D2.UI2.gooManualSbr = ""; render(); return; }
+    if (act === "d2-goo-manual-qr") {
+      const a = state.applications.find((x) => x.id === el.dataset.id);
+      if (a) {
+        const typed = String(D2.UI2.gooManualSbr || "").trim().toUpperCase();
+        if (typed !== a.sbrNo.toUpperCase()) { showToast(`Nomor SBR tidak cocok! Ketik persis: ${a.sbrNo}`); return; }
+        a.qrScannedGoo = true; D2.UI2.gooManualOpenId = null;
+        a.auditTrail.push(`${nowTime()} - GOO memakai Input Manual Cadangan SBR ${a.sbrNo} (Alasan: ${D2.UI2.gooManualReason})`);
+        persistAndRender(`Input manual cadangan SBR ${a.sbrNo} cocok & tercatat pada jejak audit.`);
+      }
+      return;
+    }
+    if (act === "d2-goo-segel-chk") { D2.UI2.gooSegelChecks[el.dataset.id] = el.checked; render(); return; }
     if (act === "d2-goo-pachk") { D2.UI2.gooPostAuditChecks[`${el.dataset.id}_${el.dataset.num}`] = el.checked; render(); return; }
-    if (act === "d2-goo-submit-simpan") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { const mode = el.dataset.mode; a.rakAlamat = `2027-02 / K01 / ${a.sbrNo}`; a.postAuditStatus = mode; a.postAuditNote = mode === "TEMUAN" ? (D2.UI2.gooPostAuditTemuan.trim() || "Paraf nasabah pada halaman 2 Akad perlu dilengkapi") : "TTD basah RIPLAY, Akad, dan dwilipat SBR lengkap"; a.status = "MENUNGGU_DUAL_GOS"; a.posisiEmas = "Post-Audit GOO Selesai - Menunggu Dual Custody GOS"; a.auditTrail.push(`${nowTime()} - GOO Post-Audit TTD (${mode}: ${a.postAuditNote}) & ajukan Dual Custody ke Tablet GOS`); persistAndRender(`Post-Audit (${mode}) dicatat! Lanjut pengesahan Dual Custody di Tablet GOS.`); } return; }
-    if (act === "d2-gos-approve-simpan") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { a.status = "TERSIMPAN_BRANKAS"; a.posisiEmas = `Lemari Besi KFO (Rak ${a.rakAlamat})`; a.auditTrail.push(`${nowTime()} - GOS mengesahkan Dual Custody; paket tersimpan resmi di Lemari Besi KFO`); persistAndRender("Dual Custody GOS sah! Paket resmi tersimpan di Lemari Besi KFO dan Buku Gudang diperbarui."); } return; }
+    if (act === "d2-goo-submit-simpan") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { const mode = el.dataset.mode; a.rakAlamat = `2027-02 / K01 / ${a.sbrNo}`; a.postAuditStatus = mode; a.postAuditNote = mode === "TEMUAN" ? (D2.UI2.gooPostAuditTemuan.trim() || "Paraf nasabah pada halaman 2 Akad perlu dilengkapi") : "TTD basah RIPLAY, Akad, dan dwilipat SBR lengkap"; a.status = "MENUNGGU_DUAL_GOS"; a.posisiEmas = "Post-Audit GOO Selesai - Menunggu Dual Custody GOS"; a.auditTrail.push(`${nowTime()} - GOO cek segel & rak ${a.rakAlamat}, Post-Audit TTD (${mode}: ${a.postAuditNote}) & ajukan Dual Custody ke Tablet GOS`); persistAndRender(`Post-Audit (${mode}) dicatat! Lanjut pengesahan Dual Custody di Tablet GOS.`); } return; }
+    if (act === "d2-gos-chk") { D2.UI2.gosDualChecks[`${el.dataset.id}_${el.dataset.num}`] = el.checked; render(); return; }
+    if (act === "d2-gos-approve-simpan") { const a = state.applications.find((x) => x.id === el.dataset.id); if (a) { a.status = "TERSIMPAN_BRANKAS"; a.posisiEmas = `Lemari Besi KFO (Rak ${a.rakAlamat})`; a.auditTrail.push(`${nowTime()} - GOS pindai ulang QR, verifikasi rak & sahkan Dual Custody; paket tersimpan resmi di Lemari Besi KFO`); persistAndRender("Dual Custody GOS sah! Paket resmi tersimpan di Lemari Besi KFO dan Buku Gudang diperbarui."); } return; }
     if (act === "d2-opname-scan-all") { state.vault.stockOpnameScanned = state.applications.filter((a) => a.status === "TERSIMPAN_BRANKAS").map((a) => a.sbrNo); state.vault.stockOpnameApprovedGos = false; persistAndRender("Seluruh kantong aktif terpindai langsung di ruang brankas memakai Kamera Tablet GOO! Sahkan di Tablet GOS."); return; }
     if (act === "d2-opname-reset") { state.vault.stockOpnameScanned = []; state.vault.stockOpnameApprovedGos = false; persistAndRender("Data pindai Stock Opname direset."); return; }
     if (act === "d2-gos-approve-opname") { state.vault.stockOpnameApprovedGos = true; persistAndRender("Stock Opname disahkan Dual Custody GOS! Berita Acara A4 siap dicetak."); return; }
     if (act === "d2-audit-surat") { D2.UI2.auditSuratOk = true; showToast("Foto Surat Tugas Asli auditor terunggah via Kamera Tablet."); return; }
-    if (act === "d2-audit-request") { const target = state.applications.find((a) => a.status === "TERSIMPAN_BRANKAS"); if (target) { state.vault.auditLoan = { appId: target.id, sbrNo: target.sbrNo, auditor: D2.UI2.auditAuditor, status: "MENUNGGU_GOS_KELUAR" }; persistAndRender(`Permintaan pengeluaran audit (${target.sbrNo}) dikirim ke Dual Custody Tablet GOS.`); } return; }
+    if (act === "d2-audit-request") {
+      const target = state.applications.find((a) => a.status === "TERSIMPAN_BRANKAS" && a.sbrNo === D2.UI2.auditSbr) || state.applications.find((a) => a.status === "TERSIMPAN_BRANKAS");
+      if (target) {
+        state.vault.auditLoan = { appId: target.id, sbrNo: target.sbrNo, suratNo: D2.UI2.auditSuratNo.trim(), auditor: D2.UI2.auditAuditor.trim(), status: "MENUNGGU_GOS_KELUAR" };
+        persistAndRender(`Permintaan pengeluaran audit (${target.sbrNo} | Surat ${D2.UI2.auditSuratNo}) dikirim ke Dual Custody Tablet GOS.`);
+      }
+      return;
+    }
     if (act === "d2-audit-return") { if (state.vault.auditLoan) { state.vault.auditLoan.status = "MENUNGGU_GOS_MASUK"; persistAndRender("Kantong dipindai masuk kembali! Menunggu pengesahan Dual Custody GOS."); } return; }
     if (act === "d2-gos-approve-audit") { if (state.vault.auditLoan) { if (state.vault.auditLoan.status === "MENUNGGU_GOS_KELUAR") { state.vault.auditLoan.status = "DIPINJAM_AUDIT"; persistAndRender("Pengeluaran audit disahkan! Tutup Hari Brankas kini terkunci merah hingga emas kembali."); } else { state.vault.auditLoan.status = "SELESAI"; persistAndRender("Pengembalian audit disahkan! Kunci Tutup Hari Brankas terbuka kembali."); } } return; }
     if (act === "d2-close-vault") { state.vault.vaultClosedToday = true; persistAndRender("Tutup Hari Brankas KFO selesai dengan 0 selisih."); return; }
@@ -510,7 +627,9 @@
   document.addEventListener("input", (e) => {
     const t = e.target;
     if (t.dataset.sim) { D1.UI.sim[t.dataset.sim] = t.dataset.sim === "jenis" ? t.value : Number(t.value); render(); }
-    else if (t.dataset.soField) { D1.UI.soForm[t.dataset.soField] = t.value; if (t.dataset.soField === "consent") render(); }
+    else if (t.dataset.soField) { D1.UI.soForm[t.dataset.soField] = t.value; if (["consent", "minat"].includes(t.dataset.soField)) render(); }
+    else if (t.dataset.soFu) { D1.UI.soFollowUp[t.dataset.soFu] = t.type === "checkbox" ? t.checked : t.value; if (t.dataset.soFu === "hasil") render(); }
+    else if (t.dataset.ch) { D1.UI.adminCashHandover[t.dataset.ch] = t.checked; render(); }
     else if (t.dataset.action === "so-search") { D1.UI.soSearch = t.value; render(); }
     else if (t.dataset.adm) {
       D1.UI.adminDraft[t.dataset.adm] = t.type === "checkbox" ? t.checked : t.value;
@@ -528,15 +647,84 @@
       if (["ftv", "plafon"].includes(t.dataset.goh)) render();
     } else if (t.dataset.edd) {
       D1.UI.goHicep.edd[t.dataset.edd] = t.type === "checkbox" ? t.checked : t.value;
-    } else if (t.dataset.goa) { D1.UI.goAkad[t.dataset.goa] = t.value; render(); }
-    else if (t.dataset.action === "gdh-search") { state.gdhSearch = t.value; render(); }
-    else if (t.dataset.ra) { D2.UI2[t.dataset.ra] = t.value; }
+    } else if (t.dataset.goa) {
+      D1.UI.goAkad[t.dataset.goa] = t.type === "checkbox" ? t.checked : t.value;
+      if (["riplay", "riplayReturnChecked", "voidNewSbr"].includes(t.dataset.goa)) render();
+    } else if (t.dataset.gbmNote) { D1.UI.gbmNotes[t.dataset.gbmNote] = t.value; }
+    else if (t.dataset.gdhNote) { D1.UI.gdhNotes[t.dataset.gdhNote] = t.value; }
+    else if (t.dataset.morn) {
+      state.morning[t.dataset.morn] = ["coverInAmount", "airUjiDays"].includes(t.dataset.morn) ? Number(t.value) : t.value;
+      if (t.dataset.morn === "coverInAmount") render();
+    } else if (t.dataset.vtext) {
+      state.vault[t.dataset.vtext] = t.value;
+      if (t.dataset.vtext === "kendaraan") render();
+    } else if (t.dataset.action === "gdh-search") { state.gdhSearch = t.value; render(); }
+    else if (t.dataset.ra) {
+      D2.UI2[t.dataset.ra] = t.type === "checkbox" ? t.checked : t.value;
+      if (t.dataset.ra === "setorSbr") {
+        const matchApp = state.applications.find((x) => x.sbrNo === t.value);
+        if (matchApp) D2.UI2.setorNama = matchApp.nama;
+      }
+      if (["adminCoverInChecked", "setorKtpOk", "setorUangOk", "setorAmount", "setorSbr", "coverOutCounted", "reappBeratKotor", "reappPengurang", "auditSbr", "auditSuratNo"].includes(t.dataset.ra)) render();
+    }
   });
 
   /* Form Submissions */
   document.addEventListener("submit", (e) => {
     e.preventDefault();
     const id = e.target.id;
+    const dform = e.target.dataset.form;
+
+    if (dform === "so-followup") {
+      const pid = e.target.dataset.id;
+      const fu = D1.UI.soFollowUp;
+      if (fu.gpsMock) { showToast("DIBLOKIR: GPS Tablet mati atau terdeteksi aplikasi lokasi palsu!"); return; }
+      if (!fu.catatan.trim()) { showToast("Wajib mengisi catatan tindak lanjut."); return; }
+      const p = state.prospects.find((x) => x.id === pid);
+      if (p) {
+        const soName = state.activeOfficer.so === "SO-1" ? "SO-1 (Andi - 226MM001)" : "SO-2 (Budi - 226MM002)";
+        p.lastSo = soName; p.lastSoCode = state.activeOfficer.so === "SO-1" ? "226MM001" : "226MM002"; p.geotag = "-6.5976, 106.8068";
+        const detail = fu.hasil === "BERMINAT"
+          ? `Follow-Up Berminat (Rencana ke Kios: ${fu.tglRencana || "-"}) - ${fu.catatan.trim()}`
+          : fu.hasil === "MENOLAK"
+            ? `Follow-Up Menolak (${fu.alasanTolak}) - ${fu.catatan.trim()}`
+            : `Follow-Up Masih Pikir-Pikir - ${fu.catatan.trim()}`;
+        p.visits.push({ ke: p.visits.length + 1, tgl: state.params.stleDate, so: soName, hasil: detail, geotag: p.geotag });
+        D1.UI.soFollowUpId = null;
+        persistAndRender("Catatan Follow-Up lengkap & Geotag GPS tersimpan pada riwayat lintas SO.");
+      }
+      return;
+    }
+
+    if (dform === "d2-tambah-kas") {
+      const amt = Number(D2.UI2.tambahKasAmount) || 0;
+      if (amt < 1000000 || !D2.UI2.tambahKasReason.trim()) { showToast("Lengkapi nominal minimal Rp 1.000.000 dan alasan tambah kas."); return; }
+      state.cash.tambahKasPending = { amount: amt, reason: D2.UI2.tambahKasReason.trim(), status: "MENUNGGU_GBM" };
+      D2.UI2.adminCashPanel = "";
+      persistAndRender(`Pengajuan Tambah Kas ${rupiah(amt)} dikirim ke tab Kesiapan GBM.`); return;
+    }
+
+    if (dform === "d2-setor-gadai") {
+      if (!D2.UI2.setorKtpOk || !D2.UI2.setorUangOk) { showToast("Wajib mencentang kedua konfirmasi verifikasi setor tunai."); return; }
+      const amt = Number(D2.UI2.setorAmount) || 0;
+      if (amt <= 0) { showToast("Nominal setor harus lebih dari Rp 0."); return; }
+      state.cash.balance += amt;
+      state.cash.ledger.push({ time: nowTime(), desc: `Setor Tunai ${D2.UI2.setorJenis} (${D2.UI2.setorSbr} - ${D2.UI2.setorNama})`, sign: "+", amount: amt, after: state.cash.balance });
+      D2.UI2.adminCashPanel = ""; D2.UI2.setorKtpOk = false; D2.UI2.setorUangOk = false;
+      Core.saveState(state); openPrintModal("BUKTI_SETOR_A4", "ALL"); return;
+    }
+
+    if (dform === "d2-coverout") {
+      const counted = Number(D2.UI2.coverOutCounted);
+      if (counted !== state.cash.balance) { showToast("DIBLOKIR: Hasil hitung fisik Kotak Kas harus cocok 100% dengan Saldo Buku Kas Digital."); return; }
+      const rem = state.cash.balance;
+      state.cash.coverOutAmount = rem;
+      state.cash.coverOutNote = D2.UI2.coverOutNote.trim();
+      state.cash.balance = 0; state.cash.coverOutDone = true;
+      state.cash.ledger.push({ time: nowTime(), desc: `Cover Out Akhir Hari ke GO (Fisik Cocok ${rupiah(rem)} -> Kas Rp 0)`, sign: "-", amount: rem, after: 0 });
+      D2.UI2.adminCashPanel = "";
+      persistAndRender("Cover Out selesai hingga Rp 0! Layar Tutup Hari Terpadu GO kini aktif."); return;
+    }
 
     if (id === "form-web-params") {
       const fd = new FormData(e.target);
@@ -584,7 +772,7 @@
         consent: f.consent, minat: f.consent === "SETUJU" ? f.minat : "TIDAK", isExisting: false, geotag: "-6.5973, 106.8062",
         lastSo: soName, lastSoCode: soCode, pulledByAdmin: false, linkedAppId: null,
         status: f.consent === "SETUJU" && f.minat === "YA" ? "Siap Diproses Admin Kios" : f.consent === "MENOLAK" ? "Menolak Consent (Memo CIS)" : "Tersimpan di Riwayat",
-        visits: [{ ke: 1, tgl: state.params.stleDate, so: soName, hasil: f.consent === "MENOLAK" ? `Menolak Consent - ${f.alasanTolak}` : `Canvassing 12 Kolom (Minat: ${f.minat})`, geotag: "-6.5973, 106.8062" }],
+        visits: [{ ke: 1, tgl: state.params.stleDate, so: soName, hasil: f.consent === "MENOLAK" ? `Menolak Consent - ${f.alasanTolak}${f.catatan.trim() ? ` (${f.catatan.trim()})` : ""}` : `Canvassing 12 Kolom (Minat: ${f.minat}${f.minat === "TIDAK" ? ` - ${f.alasanTolak}` : ""}${f.catatan.trim() ? ` | ${f.catatan.trim()}` : ""})`, geotag: "-6.5973, 106.8062" }],
       });
       state.activeSubTab.so = "prospects";
       persistAndRender("Canvassing tersimpan ber-geotag! Prospek berminat otomatis masuk Tab Prospek SO di Admin Kios."); return;
